@@ -11,6 +11,7 @@ services:
       - ./models:/app/models
     environment:
       - PYTHONPATH=/app
+      - PORT=8000
     restart: unless-stopped
     deploy:
       resources:
@@ -23,7 +24,7 @@ services:
   # document-understanding-ui:
   #   build: ./ui
   #   ports:
-  #     - "3000:3000"
+  #     - "8501:8501"
   #   depends_on:
   #     - document-understanding-api
   #   environment:

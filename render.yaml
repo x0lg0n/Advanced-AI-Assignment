@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: document-understanding-api
+    runtime: python
+    buildCommand: "pip install -r requirements.txt && python -m spacy download en_core_web_sm"
+    startCommand: "python -m api.main"
+    envVars:
+      - key: PYTHONPATH
+        value: /app
+      - key: PORT
+        value: 8000

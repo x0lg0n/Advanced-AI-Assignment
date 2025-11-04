@@ -45,6 +45,14 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 MODELS_DIR.mkdir(parents=True, exist_ok=True)
 
+# Ensure directories are created even if they don't exist
+try:
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    MODELS_DIR.mkdir(parents=True, exist_ok=True)
+except Exception as e:
+    logger.warning(f"Could not create directories: {e}")
+
 # Initialize components
 preprocessor = DocumentPreprocessor()
 doc_classifier = DocumentTypeClassifier(model_type='transformer')  # Use transformer-based classifier
@@ -98,8 +106,24 @@ class ProcessingStatus(BaseModel):
     message: str
 
 # In-memory storage for processing results (in production, use a database)
+# Limit the number of results stored in memory
+MAX_RESULTS_STORED = 100
 processing_results = {}
 processing_status = {}
+
+# Add cleanup function for old results
+def cleanup_old_results():
+    """Remove old results to prevent memory issues"""
+    global processing_results, processing_status
+    if len(processing_results) > MAX_RESULTS_STORED:
+        # Remove oldest results
+        keys_to_remove = list(processing_results.keys())[:10]
+        for key in keys_to_remove:
+            if key in processing_results:
+                del processing_results[key]
+            if key in processing_status:
+                del processing_status[key]
+        logger.info(f"Cleaned up {len(keys_to_remove)} old results")
 
 @app.get("/")
 async def root():
@@ -348,6 +372,9 @@ def process_document_background(document_id: str, file_path: Path, request: Docu
             json.dump(result, f, indent=2)
         logger.info(f"Result file saved for document {document_id} at {result_path}")
         
+        # Cleanup old results to prevent memory issues
+        cleanup_old_results()
+        
         logger.info(f"Document {document_id} processed successfully")
         
     except Exception as e:
@@ -485,10 +512,12 @@ async def health_check():
 
 if __name__ == "__main__":
     # Run the API server
+    import os
+    port = int(os.environ.get("PORT", 8000))
     uvicorn.run(
         "api.main:app",
         host="0.0.0.0",
-        port=8000,
-        reload=True,
+        port=port,
+        reload=False,  # Disable reload in production
         log_level="info"
     )
